@@ -1,4 +1,36 @@
 services:
+  initialize:
+    build: .
+    command: ["python", "initialize.py"]
+    environment:
+      PGHOST: postgres
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "host=postgres dbname=${POSTGRES_DB} user=flower_app"
+      PGPASSWORD: ${APP_DB_PASSWORD}
+      STAFF_KEY: ${STAFF_KEY:?Set STAFF_KEY in .env}
+      TZ: Europe/Moscow
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    depends_on:
+      initialize:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped

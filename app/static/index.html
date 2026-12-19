@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Лепесток — цветы в Москве</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/shop.js"></script>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="/">Лепесток</a>
+    <nav>
+      <a href="#catalog">Каталог</a>
+      <button id="info">Доставка и оплата</button>
+      <a href="/staff.html">Сотрудникам</a>
+    </nav>
+    <button id="cart" class="solid"><span class="bag" aria-hidden="true"></span> Корзина <span id="count">0</span></button>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <h1>Цветы в Москве</h1>
+      <p>Соберём букет к нужному времени.<br>Доставим по городу или подготовим к самовывозу.</p>
+      <button id="builder" class="solid">Собрать свой букет <span aria-hidden="true">↗</span></button>
+    </section>
+    <section id="catalog">
+      <div class="section-title">
+        <h2>Каталог</h2>
+        <div class="tabs">
+          <button data-type="bouquets" aria-pressed="true">Букеты</button>
+          <button data-type="flowers" aria-pressed="false">Цветы поштучно</button>
+        </div>
+        <div class="tools">
+          <button id="search" aria-label="Поиск по названию"></button>
+          <select id="sort" aria-label="Сортировка">
+            <option value="id">По умолчанию</option>
+            <option value="price">Сначала дешевле</option>
+            <option value="-price">Сначала дороже</option>
+            <option value="name">По названию</option>
+          </select>
+        </div>
+      </div>
+      <input type="search" hidden id="query" placeholder="Название букета или цветка" aria-label="Название товара">
+      <p id="buildHint" hidden>Выберите цветы и их количество. В корзине отметьте «Собрать в один букет».</p>
+      <div id="grid" aria-live="polite"></div>
+      <div id="pages"></div>
+    </section>
+  </main>
+  <footer class="wrap">Лепесток · Москва <a href="/staff.html">Вход для сотрудников</a></footer>
+  <dialog><button class="close" aria-label="Закрыть">×</button><div id="panel"></div></dialog>
+  <div id="notice" role="status" hidden></div>
+</body>
+</html>
