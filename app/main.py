@@ -11,10 +11,10 @@ from fastapi.staticfiles import StaticFiles
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from . import catalog
+from . import accounts, catalog
 from .db import Page, StaffKey, connect, db_error, require_staff
 from .models import (
-    Channel, Fulfillment, Identifier, Order, OrderStatus, StatusChange, Supply, WriteOff,
+    Channel, Fulfillment, Identifier, MarketplaceOrder, Order, OrderStatus, StatusChange, Supply, WriteOff,
 )
 
 
@@ -28,6 +28,7 @@ app = FastAPI(
 )
 app.include_router(catalog.catalog)
 app.include_router(catalog.staff)
+app.include_router(accounts.router)
 staff = APIRouter(prefix="/api", dependencies=[Depends(require_staff)])
 Paging = Annotated[Page, Depends()]
 
@@ -90,14 +91,25 @@ ORDER_QUERY = """
 
 
 @app.post("/api/orders", status_code=201, tags=["Заказы"], summary="Оформить и оплатить заказ")
-def create_order(order: Order, key: StaffKey):
-    """Касса требует ключ сотрудника. Для маркетплейса можно передать внешний номер.
+def create_order(order: Order, key: StaffKey, buyer_session: accounts.Session = None):
+    """Принимает заказы с сайта и кассы. Касса требует ключ сотрудника.
 
     Оплата и вызов партнёра моделируются локально. Позиции с flower_id позволяют
     собрать собственный букет. Сумму, комиссию и резерв вычисляет PostgreSQL.
     """
     if order.channel == "store" or order.employee_id is not None:
         require_staff(key)
+    return _place_order(order, buyer_session)
+
+
+@staff.post("/marketplace/orders", status_code=201, tags=["Маркетплейс"],
+            summary="Имитировать входящий заказ с маркетплейса")
+def marketplace_order(order: MarketplaceOrder):
+    """Принимает оплаченный предзаказ. Если внешний номер не указан, создаёт его для демонстрации."""
+    return _place_order(order)
+
+
+def _place_order(order: Order | MarketplaceOrder, buyer_session: accounts.Session = None):
     payload = order.model_dump(mode="json", exclude_none=True, exclude={"expected_total"})
     if order.channel == "marketplace" and order.external_id is None:
         payload["external_id"] = "MP-" + uuid4().hex
@@ -113,7 +125,18 @@ def create_order(order: Order, key: StaffKey):
         """, (order_id,)).fetchone()
         if order.expected_total is not None and receipt["total"] != order.expected_total:
             raise HTTPException(409, "Цена изменилась. Вернитесь в корзину и проверьте сумму.")
+        # Сессия покупателя в браузере сотрудника не относится к входящим заказам.
+        if order.channel != "web":
+            receipt["claim_code"] = accounts.issue_code(db, order_id)
+        else:
+            accounts.attach_receipt(db, receipt, buyer_session, order.customer.phone)
         return receipt
+
+
+@staff.post("/orders/{order_id}/code", tags=["Заказы"], summary="Заменить код привязки чека")
+def issue_receipt_code(order_id: Identifier):
+    with connect() as db:
+        return {"claim_code": accounts.issue_code(db, order_id)}
 
 
 @staff.get("/orders", tags=["Заказы"], summary="Найти заказы по номеру, имени или телефону")
@@ -222,5 +245,14 @@ def refresh_reports():
     return {"status": "ok"}
 
 
+class ShopFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        # После обновления приложения браузер сверяет версии страниц и модулей по ETag.
+        if path == "." or path.endswith((".html", ".js", ".css")):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 app.include_router(staff)
-app.mount("/", StaticFiles(directory=Path(__file__).parent / "static", html=True, check_dir=False))
+app.mount("/", ShopFiles(directory=Path(__file__).parent / "static", html=True, check_dir=False))

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Сотрудникам · Лепесток</title>
-  <link rel="stylesheet" href="/style.css">
-  <script type="module" src="/staff.js"></script>
+  <link rel="stylesheet" href="/style.css?v=2">
+  <script type="module" src="/staff.js?v=2"></script>
 </head>
 <body class="staff">
   <header class="wrap">
@@ -23,7 +23,11 @@
       <p class="error" role="alert"></p>
     </form>
     <section id="workspace" hidden>
-      <div class="row"><h2>Магазин</h2><a href="/?mode=pos" class="solid">Открыть кассу ↗</a></div>
+      <div class="row staff-actions">
+        <h2>Магазин</h2>
+        <button id="simulate" class="light">Имитировать заказ с маркетплейса</button>
+        <a href="/?mode=pos" class="solid">Открыть кассу ↗</a>
+      </div>
       <div class="tabs bar" id="sections"></div>
       <div class="bar" id="filters"></div>
       <div class="table" id="results"></div>

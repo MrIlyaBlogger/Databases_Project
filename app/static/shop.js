@@ -1,27 +1,17 @@
-import { $, api, escape, money, popup, notice, options, handleForm, pager, localTime, date } from "./shared.js";
+import { $, api, escape, money, popup, notice, options, handleForm, pager, localTime, date, picture, pickup } from "./shared.js?v=2";
 
 const pos = Boolean(sessionStorage.staffKey) && new URLSearchParams(location.search).get("mode") === "pos";
 const storageKey = pos ? "registerBasket" : "basket";
 const basket = JSON.parse(localStorage.getItem(storageKey) || "[]");
 let type = "bouquets";
-let assembly = false;
-let partners = [];
+let assembly = sessionStorage.getItem(storageKey + "Assembly") === "yes";
 let lastRequest = 0;
 let currentPage = 0;
 const pageSize = 12;
-const pickup = "Москва, ул. Садовая, 7";
 const subtotal = () => basket.reduce((sum, line) => sum + line.quantity * line.price, 0);
 
-function picture(product) {
-  const columns = product.type === "bouquets" ? 3 : 4;
-  const offset = product.id - 1;
-  if (offset >= columns * 2) return '<div class="photo placeholder">✽</div>';
-  const left = offset % columns * 100 / (columns - 1);
-  const top = offset >= columns ? 100 : 0;
-  return `<div class="photo ${product.type}" style="background-position:${left}% ${top}%"></div>`;
-}
-
 function save() {
+  sessionStorage.setItem(storageKey + "Assembly", assembly ? "yes" : "no");
   localStorage.setItem(storageKey, JSON.stringify(basket));
   $("#count").textContent = basket.reduce((count, item) => count + item.quantity, 0);
 }
@@ -77,10 +67,7 @@ async function catalog(page = 0) {
       if (button.hasAttribute("data-view")) details(products[button.dataset.view]);
       else add(products[button.dataset.add]);
     };
-    pager($("#pages"), page, data.total, pageSize, next => {
-      catalog(next);
-      $("#catalog").scrollIntoView();
-    });
+    pager($("#pages"), page, data.total, pageSize, catalog, $("#catalog"));
   } catch (error) {
     $("#grid").textContent = error.message;
   }
@@ -144,7 +131,10 @@ function showCart() {
     ${basket.some(item => item.type === "flowers") ? `<label class="inline"><input id="wrap" type="checkbox" ${assembly ? "checked" : ""}>Собрать поштучные цветы в один букет</label>` : ""}
     <div class="row total"><span>Сумма</span><strong>${money(subtotal())}</strong></div>
     <button id="order" class="solid wide">Оформить заказ</button>`);
-  if ($("#wrap")) $("#wrap").onchange = event => assembly = event.target.checked;
+  if ($("#wrap")) $("#wrap").onchange = event => {
+    assembly = event.target.checked;
+    save();
+  };
   document.querySelectorAll("[data-step]").forEach(button => button.onclick = () => {
     const item = basket[button.dataset.index];
     const next = item.quantity + Number(button.dataset.step);
@@ -163,20 +153,19 @@ function showCart() {
 
 async function checkout() {
   try {
-    partners = (await api("partners")).items;
+    const partners = pos ? [] : (await api("partners")).items;
     const employees = pos ? (await api("employees")).items : [];
+    const buyer = pos ? null : await api("account/me");
     popup(`<h2>${pos ? "Продажа на кассе" : "Оформление"}</h2>
       <form id="checkout">
         ${pos ? `<label>Сотрудник<select name="employee">${options(employees)}</select></label>
           <label>Оплата<select name="method"><option value="card">Картой</option><option value="cash">Наличными</option></select></label>` : `
+          ${buyer ? "" : '<a class="account-link" href="/account.html?checkout">Войти, чтобы сохранить заказ в кабинете →</a>'}
+          <label>Получение<select name="fulfillment"><option value="pickup">Самовывоз</option><option value="delivery">Доставка</option></select></label>
+          <label id="partner" hidden>Служба доставки<select name="partner" required>${options(partners)}</select></label>
           <div class="pair">
-            <label>Оформление<select name="channel"><option value="web">На сайте</option><option value="marketplace">На маркетплейсе</option></select></label>
-            <label>Получение<select name="fulfillment"><option value="pickup">Самовывоз</option><option value="delivery">Доставка</option></select></label>
-          </div>
-          <label id="partner">Партнёр<select name="partner">${options(partners)}</select></label>
-          <div class="pair">
-            <label>Ваше имя<input name="customer" required maxlength="100" autocomplete="name"></label>
-            <label>Телефон<input name="phone" type="tel" placeholder="+7 999 000-00-00" autocomplete="tel" required></label>
+            <label>Ваше имя<input name="customer" required maxlength="100" autocomplete="name" value="${escape(buyer?.name)}"></label>
+            <label>Телефон<input name="phone" type="tel" placeholder="+7 999 000-00-00" autocomplete="tel" value="${escape(buyer?.phone)}" required></label>
           </div>
           <p id="pickup">Самовывоз · ${pickup}</p>
           <label><span id="timeLabel"></span><input type="datetime-local" name="start" min="${localTime(0)}" value="${localTime(3)}" required></label>
@@ -202,7 +191,7 @@ async function checkout() {
         $("#shipping").disabled = $("#shipping").hidden = !delivery;
         $("#pickup").hidden = delivery;
         $("#timeLabel").textContent = delivery ? "Доставить с (МСК)" : "Время самовывоза (МСК)";
-        $("#partner").hidden = !delivery && fields.channel.value !== "marketplace";
+        $("#partner").hidden = fields.partner.disabled = !delivery;
         if (delivery) fee = Number(partners.find(p => p.id === Number(fields.partner.value))?.delivery_fee || 0);
         $("#fee").textContent = delivery ? "Доставка · " + money(fee) : "";
       }
@@ -218,7 +207,7 @@ async function checkout() {
     handleForm(form, async values => {
       const custom = assembly && basket.some(item => item.type === "flowers");
       const payload = {
-        channel: pos ? "store" : values.channel, fulfillment: pos ? "store" : values.fulfillment,
+        channel: pos ? "store" : "web", fulfillment: pos ? "store" : values.fulfillment,
         method: values.method || "card",
         expected_total: expectedTotal,
         note: ((custom ? "Собрать поштучные цветы в один букет. " : "") + values.note).trim() || null,
@@ -230,8 +219,8 @@ async function checkout() {
       else {
         payload.customer = {name: values.customer, phone: values.phone};
         payload.scheduled_at = values.start + "+03:00";
-        if (!$("#partner").hidden) payload.partner_id = Number(values.partner);
         if (values.fulfillment === "delivery") {
+          payload.partner_id = Number(values.partner);
           payload.delivery = {recipient: values.recipient, phone: values.contact, address: values.address, until_at: values.end + "+03:00"};
         }
       }
@@ -241,8 +230,13 @@ async function checkout() {
       save();
       popup(`<h2>Заказ №${result.id}</h2><p>Оплачено · ${money(result.total)}</p>
         <p>${pos ? "Продажа завершена" : (payload.fulfillment === "pickup" ? "Самовывоз · " + pickup : "Начало доставки") + " · " + date(result.scheduled_at)}</p>
-        ${result.external_id ? `<p>Номер на маркетплейсе · ${escape(result.external_id)}</p>` : ""}
+        ${result.claim_code ? `<p>Сохраните одноразовый код для добавления заказа в личный кабинет.</p>
+          <code class="receipt-code">${escape(result.claim_code)}</code>` : ""}
+        ${pos ? "" : '<a id="history" class="light wide" href="/account.html">Мои заказы</a>'}
         <button class="solid" id="done">Готово</button>`);
+      if (!pos && result.claim_code) {
+        $("#history").onclick = () => sessionStorage.setItem("receiptCode", result.claim_code);
+      }
       $("#done").onclick = () => $("dialog").close();
       catalog(currentPage);
     });
@@ -258,14 +252,14 @@ $("#info").onclick = async () => {
       `<div class="row"><span>${escape(partner.name)}</span>${money(partner.delivery_fee)}</div>`).join("");
     popup(`<h2>Доставка и оплата</h2><h3>Самовывоз</h3><p>${pickup}. Заберите заказ в выбранное время бесплатно.</p>
       <h3>Доставка по Москве</h3>${list}
-      <p>Выберите партнёра и интервал доставки при оформлении. Для заказа через маркетплейс выберите его в поле «Оформление».</p>
+      <p>При оформлении выберите службу доставки и удобный интервал.</p>
       <p>Онлайн принимаем карты, в магазине также наличные. Оплата учебная. Отменить заказ через сотрудника можно до начала сборки.</p>`);
   } catch (error) { notice(error.message); }
 };
 $("#builder").onclick = () => {
   assembly = true;
   chooseCategory("flowers");
-  $("#catalog").scrollIntoView({behavior: "smooth"});
+  $("#catalog").scrollIntoView();
 };
 document.querySelectorAll("[data-type]").forEach(button => button.onclick = () => chooseCategory(button.dataset.type));
 $("#sort").onchange = () => catalog();
@@ -277,7 +271,17 @@ $("#search").onclick = () => {
 };
 $("#query").oninput = () => catalog();
 if (pos) {
+  $(".brand").href = "/";
+  $("#account").hidden = true;
   $(".hero").innerHTML = '<h1>Касса</h1><p>Добавьте товары в корзину для очной продажи.</p><a class="solid" href="/staff.html">К заказам</a>';
 }
 save();
-catalog();
+const openCatalog = location.hash === "#catalog";
+catalog().then(() => {
+  // До загрузки товаров на странице может не хватать высоты для перехода по ссылке.
+  if (openCatalog && location.hash === "#catalog") $("#catalog").scrollIntoView();
+});
+if (!pos && location.hash === "#basket") {
+  history.replaceState(null, "", "/");
+  openCart();
+}

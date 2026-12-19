@@ -81,19 +81,31 @@ class Delivery(Contact):
     until_at: datetime
 
 
-class Order(Form):
-    channel: Channel
+class OrderFields(Form):
+    expected_total: Money | None = None
+    note: str | None = Field(default=None, max_length=500)
+    items: list[OrderLine] = Field(min_length=1, max_length=100)
+    delivery: Delivery | None = None
+
+
+class Order(OrderFields):
+    channel: Literal["web", "store"] = "web"
     fulfillment: Fulfillment
     customer: Customer | None = None
     employee_id: Identifier | None = None
     partner_id: Identifier | None = None
-    external_id: str | None = Field(default=None, min_length=1, max_length=100)
     scheduled_at: datetime | None = None
-    delivery: Delivery | None = None
     method: Literal["cash", "card"] = "card"
-    expected_total: Money | None = None
-    note: str | None = Field(default=None, max_length=500)
-    items: list[OrderLine] = Field(min_length=1, max_length=100)
+
+
+class MarketplaceOrder(OrderFields):
+    channel: Literal["marketplace"] = "marketplace"
+    method: Literal["card"] = "card"
+    fulfillment: Literal["pickup", "delivery"]
+    partner_id: Identifier
+    external_id: str | None = Field(default=None, min_length=1, max_length=100)
+    customer: Customer
+    scheduled_at: datetime
 
 
 class StatusChange(Form):

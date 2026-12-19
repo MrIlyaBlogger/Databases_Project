@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Личный кабинет · Лепесток</title>
+  <link rel="stylesheet" href="/style.css?v=2">
+  <script type="module" src="/account.js?v=2"></script>
+</head>
+<body class="account">
+  <header class="wrap">
+    <a class="brand" href="/">Лепесток</a>
+    <a id="back" class="account-link" href="/#catalog">К каталогу →</a>
+  </header>
+  <main class="wrap">
+    <section id="access" hidden>
+      <div class="auth-photo" aria-hidden="true"></div>
+      <div class="auth-form">
+        <h1>Личный кабинет</h1>
+        <p>Следите за сборкой и доставкой букетов, смотрите состав и стоимость прошлых заказов.</p>
+        <div class="tabs">
+          <button type="button" id="loginTab" aria-pressed="true">Вход</button>
+          <button type="button" id="registerTab" aria-pressed="false">Регистрация</button>
+        </div>
+        <form id="credentials">
+          <label hidden id="nameField">Ваше имя<input name="name" disabled required maxlength="100" autocomplete="name"></label>
+          <label>Телефон<input type="tel" name="phone" placeholder="+7 999 000-00-00" autocomplete="username" required></label>
+          <label>Пароль<input type="password" name="password" minlength="8" maxlength="128" required autocomplete="current-password"></label>
+          <button type="submit" class="solid">Войти</button>
+        </form>
+        <p class="error" role="alert"></p>
+      </div>
+    </section>
+    <section id="cabinet" hidden>
+      <div class="account-heading">
+        <div>
+          <h1>Мои заказы</h1>
+          <p id="identity"></p>
+        </div>
+        <button id="logout" class="light">Выйти</button>
+      </div>
+      <div class="bar">
+        <button class="solid" id="claim">Добавить по коду</button>
+        <button class="light" id="refresh">Обновить</button>
+      </div>
+      <div id="history" aria-live="polite"></div>
+      <div id="pages"></div>
+    </section>
+    <p id="loadError" role="alert" class="error"></p>
+  </main>
+  <dialog><button class="close" aria-label="Закрыть">×</button><div id="panel"></div></dialog>
+  <div id="notice" role="status" hidden></div>
+</body>
+</html>

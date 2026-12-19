@@ -137,6 +137,21 @@ def test_pickup_cancellation(client, staff_headers):
     assert available() == before
 
 
+def test_marketplace_access_and_pickup(client, staff_headers):
+    payload = {**preorder(), "channel": "marketplace", "partner_id": 1}
+    assert client.post("/api/orders", json=payload).status_code == 422
+    assert client.post("/api/orders", json=payload, headers=staff_headers).status_code == 422
+    url = "/api/marketplace/orders"
+    assert client.post(url, json=payload).status_code == 401
+    assert client.post(url, json={**payload, "channel": "web"}, headers=staff_headers).status_code == 422
+    del payload["channel"]
+    response = client.post(url, json=payload, headers=staff_headers)
+    assert response.status_code == 201
+    receipt = response.json()
+    assert receipt["channel"] == "marketplace" and receipt["external_id"].startswith("MP-")
+    assert receipt["total"] == 1620 and receipt["fulfillment"] == "pickup"
+
+
 @pytest.mark.parametrize("channel", ["marketplace", "web"])
 def test_delivery_lifecycle(client, staff_headers, channel):
     payload = preorder()
@@ -145,12 +160,14 @@ def test_delivery_lifecycle(client, staff_headers, channel):
         "recipient": "Ирина", "phone": "+79990001122", "address": "Москва, Арбат, 1",
         "until_at": future(2),
     }
-    response = client.post("/api/orders", json=payload)
+    url = "/api/marketplace/orders" if channel == "marketplace" else "/api/orders"
+    headers = staff_headers if channel == "marketplace" else {}
+    response = client.post(url, json=payload, headers=headers)
     assert response.status_code == 201 and response.json()["total"] == 2010
     if channel == "marketplace":
         payload["external_id"] = response.json()["external_id"]
         assert payload["external_id"]
-        assert client.post("/api/orders", json=payload).status_code == 409
+        assert client.post(url, json=payload, headers=headers).status_code == 409
     path = f"/api/orders/{response.json()['id']}"
     order = client.get(path, headers=staff_headers).json()
     assert order["commission"] == (202.5 if channel == "marketplace" else 0)
