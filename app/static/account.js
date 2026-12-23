@@ -1,7 +1,7 @@
 import {
   $, api, channels, date, escape, handleForm, methods, money,
   notice, pager, pickup, picture, popup, statuses
-} from "./shared.js?v=2";
+} from "./shared.js";
 
 const returnToBasket = new URLSearchParams(location.search).has("checkout");
 const pageSize = 8;

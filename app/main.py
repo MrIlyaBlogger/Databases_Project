@@ -248,7 +248,6 @@ def refresh_reports():
 class ShopFiles(StaticFiles):
     async def get_response(self, path, scope):
         response = await super().get_response(path, scope)
-        # После обновления приложения браузер сверяет версии страниц и модулей по ETag.
         if path == "." or path.endswith((".html", ".js", ".css")):
             response.headers["Cache-Control"] = "no-cache"
         return response

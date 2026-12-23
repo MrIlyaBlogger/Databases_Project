@@ -1,4 +1,4 @@
-import { $, api, escape, money, popup, notice, options, handleForm, pager, localTime, date, picture, pickup } from "./shared.js?v=2";
+import { $, api, escape, money, popup, notice, options, handleForm, pager, localTime, date, picture, pickup } from "./shared.js";
 
 const pos = Boolean(sessionStorage.staffKey) && new URLSearchParams(location.search).get("mode") === "pos";
 const storageKey = pos ? "registerBasket" : "basket";
