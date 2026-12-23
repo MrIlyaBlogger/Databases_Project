@@ -1,13 +1,11 @@
 import logging
-from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
 import psycopg
-from fastapi import APIRouter, Depends, FastAPI, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse, RedirectResponse
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
@@ -16,14 +14,22 @@ from .db import Page, StaffKey, connect, db_error, require_staff
 from .models import (
     Channel, Fulfillment, Identifier, MarketplaceOrder, Order, OrderStatus, StatusChange, Supply, WriteOff,
 )
+from .swagger import ShopAPI
 
 
-app = FastAPI(
-    title="Цветочный магазин",
+app = ShopAPI(
+    title="Лепесток · API цветочного магазина",
+    redoc_url=None,
+    swagger_ui_oauth2_redirect_url=None,
+    swagger_ui_parameters={"filter": True, "defaultModelsExpandDepth": -1},
     description=(
-        "Оформление заказов на сайте, на кассе и через учебный маркетплейс. "
-        "Для работы сотрудника введите STAFF_KEY в Authorize. "
-        "Время без часового пояса интерпретируется по Москве. Все цены в рублях."
+        "1. Проверьте остатки в `GET /api/bouquets`. Для операций сотрудника "
+        "нажмите **Authorize** и введите значение `STAFF_KEY` из `.env`.\n"
+        "2. Откройте `POST /api/orders`, выберите пример, нажмите **Try it out** и **Execute**. "
+        "Для заказа партнёра используйте `POST /api/marketplace/orders`.\n"
+        "3. Скопируйте `id` из чека в `PATCH /api/orders/{order_id}/status`.\n\n"
+        "Время без часового пояса интерпретируется по Москве. Цены в рублях. "
+        "Оплата учебная. Заказы и изменения склада сохраняются в базе."
     ),
 )
 app.include_router(catalog.catalog)
@@ -60,7 +66,12 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
     return JSONResponse({"detail": ". ".join(errors)}, status_code=422)
 
 
-@app.get("/api/health", summary="Готовность базы и приложения")
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse(url=app.docs_url)
+
+
+@app.get("/api/health", tags=["Система"], summary="Готовность базы и приложения")
 def health():
     with connect() as db:
         db.execute("SELECT id FROM flowers LIMIT 1")
@@ -92,7 +103,7 @@ ORDER_QUERY = """
 
 @app.post("/api/orders", status_code=201, tags=["Заказы"], summary="Оформить и оплатить заказ")
 def create_order(order: Order, key: StaffKey, buyer_session: accounts.Session = None):
-    """Принимает заказы с сайта и кассы. Касса требует ключ сотрудника.
+    """Прямые заказы (`web`) доступны без ключа. Для кассы (`store`) нужен ключ сотрудника.
 
     Оплата и вызов партнёра моделируются локально. Позиции с flower_id позволяют
     собрать собственный букет. Сумму, комиссию и резерв вычисляет PostgreSQL.
@@ -124,7 +135,7 @@ def _place_order(order: Order | MarketplaceOrder, buyer_session: accounts.Sessio
             FROM orders o JOIN payments p ON p.order_id = o.id WHERE o.id = %s
         """, (order_id,)).fetchone()
         if order.expected_total is not None and receipt["total"] != order.expected_total:
-            raise HTTPException(409, "Цена изменилась. Вернитесь в корзину и проверьте сумму.")
+            raise HTTPException(409, "Цена изменилась. Проверьте сумму заказа и повторите запрос.")
         # Сессия покупателя в браузере сотрудника не относится к входящим заказам.
         if order.channel != "web":
             receipt["claim_code"] = accounts.issue_code(db, order_id)
@@ -169,6 +180,10 @@ def get_order(order_id: Identifier):
 
 @staff.patch("/orders/{order_id}/status", tags=["Заказы"], summary="Изменить статус или отменить заказ")
 def change_status(order_id: Identifier, change: StatusChange):
+    """Самовывоз проходит этапы `new → assembling → ready → completed`.
+    Для доставки после `ready` нужен `in_transit`. Отмена возможна только из `new`.
+    Идентификаторы сотрудников доступны в `GET /api/employees`.
+    """
     with connect() as db:
         db.execute(
             "SELECT advance_order(%s, %s, %s)", (order_id, change.status, change.employee_id)
@@ -210,6 +225,7 @@ def receive_supply(supply: Supply):
 
 @staff.post("/write-offs", tags=["Склад"], summary="Списать цветы из партии")
 def write_off(entry: WriteOff):
+    """Подставьте batch_id из GET /api/inventory. Списать можно только свободный остаток партии."""
     with connect() as db:
         db.execute(
             "SELECT write_off(%s, %s, %s)", (entry.batch_id, entry.quantity, entry.reason)
@@ -225,6 +241,11 @@ def report(
     limit: Annotated[int, Query(ge=1, le=500)] = 100,
     offset: Annotated[int, Query(ge=0, le=2**31 - 1)] = 0,
 ):
+    """1 — недельные продажи, 2 — сроки доставки, 3 — популярность букетов,
+    4 — расход цветов, 5 — остатки, 6 — ближайшие выдачи, 7 — постоянные клиенты,
+    8 — цветы без продаж за сутки. Перед просмотром отчёта 1 выполните
+    `POST /api/reports/refresh`.
+    """
     if number not in range(1, 9):
         raise HTTPException(404, "Нет такого отчёта")
     order = sql.SQL('ORDER BY "Неделя" DESC, "Канал"') if number == 1 else sql.SQL("")
@@ -245,13 +266,4 @@ def refresh_reports():
     return {"status": "ok"}
 
 
-class ShopFiles(StaticFiles):
-    async def get_response(self, path, scope):
-        response = await super().get_response(path, scope)
-        if path == "." or path.endswith((".html", ".js", ".css")):
-            response.headers["Cache-Control"] = "no-cache"
-        return response
-
-
 app.include_router(staff)
-app.mount("/", ShopFiles(directory=Path(__file__).parent / "static", html=True, check_dir=False))

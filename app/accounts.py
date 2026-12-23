@@ -10,8 +10,8 @@ from pydantic import BaseModel, Field, SecretStr, field_validator
 from .db import Page, connect
 from .models import Contact, Form, Name
 
-router = APIRouter(prefix="/api/account", tags=["Личный кабинет"])
-Session = Annotated[str | None, Cookie(alias="buyer_session")]
+router = APIRouter(prefix="/api/account", tags=["Покупатель"])
+Session = Annotated[str | None, Cookie(alias="buyer_session", include_in_schema=False)]
 SESSION_DAYS = 14
 
 
@@ -96,6 +96,9 @@ def register(data: Registration, request: Request, response: Response, buyer_ses
 
 @router.post("/login", summary="Войти по телефону и паролю")
 def login(data: Login, request: Request, response: Response, buyer_session: Session = None) -> Profile:
+    """После входа или регистрации браузер отправляет cookie сессии автоматически.
+    Для просмотра покупок выполните `GET /api/account/orders` в той же сессии.
+    """
     with connect() as db:
         account = db.execute("SELECT * FROM buyer_accounts WHERE phone = %s", (data.phone,)).fetchone()
         hashed = password_hash(data.password, account["password_salt"] if account else bytes(16))

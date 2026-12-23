@@ -1,4 +1,4 @@
--- Одна демонстрационная точка в Москве. ID каталога совпадают с кодами фото.
+-- Одна демонстрационная точка в Москве.
 SET LOCAL TIME ZONE 'Europe/Moscow';
 
 INSERT INTO flowers (name, price) VALUES

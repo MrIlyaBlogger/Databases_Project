@@ -19,6 +19,51 @@ def preorder():
     }
 
 
+def test_swagger_is_only_ui(client):
+    root = client.get("/", follow_redirects=False)
+    assert root.is_redirect and root.headers["location"] == "/docs"
+    assert "SwaggerUIBundle" in client.get("/docs").text
+    for path in ("/redoc", "/index.html", "/staff.html", "/account.html", "/shop.js", "/style.css"):
+        assert client.get(path).status_code == 404
+    paths = client.get("/openapi.json").json()["paths"]
+    assert all(path.startswith("/api/") for path in paths)
+    assert {} in paths["/api/orders"]["post"]["security"]
+    assert {} not in paths["/api/marketplace/orders"]["post"]["security"]
+
+
+def test_swagger_demo(client, staff_headers):
+    paths = client.get("/openapi.json").json()["paths"]
+
+    def body(path, method="post"):
+        return paths[path][method]["requestBody"]["content"]["application/json"]
+
+    def submit(path, example=None, headers=None):
+        data = body(path)
+        payload = data["examples"][example]["value"] if example else data["example"]
+        response = client.post(path, json=payload, headers=headers)
+        assert response.is_success, response.text
+        return response.json()
+
+    submit("/api/supplies", headers=staff_headers)
+    submit("/api/account/register")
+    pickup = submit("/api/orders", "pickup")
+    assert client.get("/api/account/orders").json()["items"][0]["id"] == pickup["id"]
+    assert submit("/api/orders", "store", staff_headers)["status"] == "completed"
+    direct = submit("/api/orders", "delivery")
+    partner = submit("/api/marketplace/orders", "delivery", staff_headers)
+    assert direct["total"] == partner["total"] == 4690
+    route = "/api/orders/{order_id}/status"
+    statuses = body(route, "patch")["examples"]
+    for status in ("assembling", "ready", "in_transit", "completed"):
+        result = client.patch(route.format(order_id=partner["id"]), headers=staff_headers,
+                              json=statuses[status]["value"])
+        assert result.json()["status"] == status
+    assert result.json()["commission"] == 537.5
+    cancelled = client.patch(route.format(order_id=pickup["id"]), headers=staff_headers,
+                             json=statuses["cancelled"]["value"])
+    assert cancelled.json()["payment_status"] == "refunded"
+
+
 def test_access_and_database_role(client, staff_headers):
     assert client.get("/api/health").json() == {"status": "ok"}
     assert client.get("/api/orders").status_code == 401
