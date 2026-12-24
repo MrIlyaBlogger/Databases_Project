@@ -1,5 +1,3 @@
--- Периоды считаем по московскому календарю и дате оформления.
--- Доставка оплачивается партнёру и не включается в выручку магазина.
 CREATE MATERIALIZED VIEW report_1 AS
 WITH weekly AS (
     SELECT date_trunc('week', created_at AT TIME ZONE 'Europe/Moscow')::date AS week_start,
@@ -37,7 +35,6 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION refresh_sales() FROM PUBLIC;
 
--- Доставка точно в конце интервала считается своевременной.
 CREATE VIEW report_2 AS
 WITH delivered AS (
     SELECT date_trunc('month', d.until_at AT TIME ZONE 'Europe/Moscow')::date AS month_start,
@@ -68,7 +65,6 @@ JOIN orders o ON o.id = i.order_id
 WHERE o.status = 'completed'
 GROUP BY b.id ORDER BY 1, 2;
 
--- Расход и себестоимость по партиям, из которых фактически собраны заказы.
 CREATE VIEW report_4 AS
 SELECT date_trunc('week', o.created_at AT TIME ZONE 'Europe/Moscow')::date AS "Неделя",
        f.name AS "Цветок", count(DISTINCT r.order_id) AS "Заказов",
@@ -114,8 +110,6 @@ WHERE o.status = 'completed'
 GROUP BY c.id HAVING count(*) >= 2
 ORDER BY 3 DESC, 4 DESC, 1;
 
--- Приоритет для акции: свободный запас с ближайшим сроком годности,
--- который за последние 24 часа не продавался даже в составе букета.
 CREATE VIEW report_8 AS
 SELECT f.name AS "Цветок", sum(b.quantity - b.reserved) AS "Без продаж за сутки, шт.",
        min(b.expires_at AT TIME ZONE 'Europe/Moscow') AS "Годен до, МСК"

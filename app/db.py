@@ -75,7 +75,6 @@ class Page:
                 sql.SQL(", ").join(map(sql.Identifier, search))
             )
             params = (*params, self.q)
-        # Общее число и страница из одного снимка, включая offset за последней строкой.
         statement = sql.SQL("""
             WITH filtered AS (
                 SELECT * FROM ({source}) AS rows {where}
@@ -88,7 +87,6 @@ class Page:
 
 
 def db_error(exc: psycopg.Error) -> HTTPException:
-    """Возвращаем клиенту правила магазина, скрывая SQL и детали подключения."""
     if exc.sqlstate == "P0001":
         return HTTPException(409, exc.diag.message_primary)
     if isinstance(exc, psycopg.errors.UniqueViolation):

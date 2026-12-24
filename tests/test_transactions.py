@@ -1,5 +1,3 @@
-"""Проверки операций магазина на PostgreSQL, включая две независимые кассы."""
-
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
@@ -198,7 +196,6 @@ def test_two_cashiers_contend_for_last_seven_stems(admin_dsn):
         create_order(first, sale)
         with ThreadPoolExecutor(max_workers=1) as pool:
             competitor = pool.submit(create_order, second, sale)
-            # Фиксируем, что вторая касса ждёт первую, прежде чем завершить продажу.
             deadline = time.monotonic() + 5
             try:
                 while not first.execute(

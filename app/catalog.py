@@ -103,7 +103,6 @@ def save_bouquet(product: Bouquet, bouquet_id: int | None):
             ).fetchone()
             bouquet_id = row["id"]
         else:
-            # Блокируем родительскую строку, пока меняется рецепт.
             existing(db.execute(
                 "UPDATE bouquets SET name = %s, price = %s, active = %s WHERE id = %s RETURNING id",
                 (*values, bouquet_id),

@@ -1,5 +1,3 @@
-"""Apply the numbered SQL files once, under a single PostgreSQL transaction."""
-
 import os
 from pathlib import Path
 

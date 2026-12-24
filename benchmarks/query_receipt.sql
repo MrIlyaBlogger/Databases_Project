@@ -1,4 +1,3 @@
--- Детализация отдельного чека по номеру заказа.
 SELECT coalesce(b.name, f.name) AS product, i.quantity, i.unit_price,
        i.quantity * i.unit_price AS total
 FROM order_items i

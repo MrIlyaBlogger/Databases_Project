@@ -1,5 +1,3 @@
-"""Run integration tests on a disposable database in the local Compose cluster."""
-
 import os
 from pathlib import Path
 from uuid import uuid4

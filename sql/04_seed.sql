@@ -1,4 +1,3 @@
--- Одна демонстрационная точка в Москве.
 SET LOCAL TIME ZONE 'Europe/Moscow';
 
 INSERT INTO flowers (name, price) VALUES
@@ -27,7 +26,6 @@ SELECT (ARRAY['Ирина','Вера','Алина','Ольга','Анна','Ал
        '+7999555' || lpad(n::text, 4, '0')
 FROM generate_series(1, 60) AS g(n);
 
--- Пять продаж в день за 14 недель. Цены позиций определяют сумму каждого чека.
 CREATE TEMP TABLE seed_lines ON COMMIT DROP AS
 SELECT n AS order_id, b.id AS bouquet_id, NULL::bigint AS flower_id,
        CASE WHEN n % 23 = 0 THEN 2 ELSE 1 END AS quantity, b.price
@@ -88,7 +86,6 @@ SELECT o.id, o.subtotal + coalesce(d.fee, 0),
        CASE WHEN o.status = 'completed' THEN 'paid' ELSE 'refunded' END
 FROM orders o LEFT JOIN deliveries d ON d.order_id = o.id;
 
--- Восстанавливаем реальный расход в штуках по недельным поставкам.
 CREATE TEMP TABLE seed_stems ON COMMIT DROP AS
 SELECT o.id AS order_id, date_trunc('week', o.created_at) AS week_start, o.status,
        coalesce(i.flower_id, bi.flower_id) AS flower_id,
@@ -125,7 +122,6 @@ INSERT INTO write_offs (batch_id, quantity, reason, created_at)
 SELECT id, 3, 'Потеря товарного вида', least(expires_at - interval '1 day', now() - interval '6 hours')
 FROM inventory_batches;
 
--- Живой запас на две очереди сборки. Обе поставки проходят штатную проверку.
 SELECT receive_supply(1, jsonb_agg(jsonb_build_object(
     'flower_id', id, 'quantity', 80, 'unit_cost', round(price * 0.51, 2),
     'expires_at', now() + interval '3 days'

@@ -1,5 +1,3 @@
-"""Сравнение планов на одноразовой копии схемы PostgreSQL."""
-
 import argparse
 import os
 from pathlib import Path
@@ -13,7 +11,6 @@ SQL_DIR = HERE.parent / "sql"
 
 
 def measure(conn, query):
-    """Медианный по времени план из пяти запусков после прогрева."""
     expected = conn.execute(query).fetchall()
     if not expected:
         raise RuntimeError(f"Контрольный запрос вернул пустой результат: {query}")
@@ -25,7 +22,6 @@ def measure(conn, query):
 
 
 def scans(plan):
-    """Узлы доступа к таблицам и индексам из дерева EXPLAIN."""
     if "Scan" in plan["Node Type"]:
         name = plan.get("Index Name", plan.get("Relation Name", ""))
         yield f"{plan['Node Type']} {name}".strip()

@@ -128,7 +128,6 @@ def _place_order(order: Order | MarketplaceOrder, buyer_session: accounts.Sessio
         order_id = db.execute(
             "SELECT create_order(%s) AS id", (Jsonb(payload),)
         ).fetchone()["id"]
-        # По переданному телефону нельзя раскрывать сведения из карточки клиента.
         receipt = db.execute("""
             SELECT o.id, o.status, o.channel, o.fulfillment, o.subtotal, o.external_id,
                    o.scheduled_at, p.amount AS total, p.method, p.status AS payment_status
@@ -136,7 +135,6 @@ def _place_order(order: Order | MarketplaceOrder, buyer_session: accounts.Sessio
         """, (order_id,)).fetchone()
         if order.expected_total is not None and receipt["total"] != order.expected_total:
             raise HTTPException(409, "Цена изменилась. Проверьте сумму заказа и повторите запрос.")
-        # Сессия покупателя в браузере сотрудника не относится к входящим заказам.
         if order.channel != "web":
             receipt["claim_code"] = accounts.issue_code(db, order_id)
         else:

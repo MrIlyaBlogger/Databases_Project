@@ -36,7 +36,7 @@ def history(client):
 
 def test_private_history_and_sessions(client, staff_headers):
     assert client.get("/api/account/orders").status_code == 401
-    phone = "8 (999) 555-00-01"  # У этого телефона уже есть демонстрационные заказы.
+    phone = "8 (999) 555-00-01"
     credentials = register(client, phone)
     assert history(client) == []
     assert client.get("/api/account/me").json()["phone"] == "+79995550001"

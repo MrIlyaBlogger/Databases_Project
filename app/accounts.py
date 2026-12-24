@@ -1,5 +1,3 @@
-"""Buyer authentication and ownership of receipts, independent of the staff API."""
-
 import hashlib
 import secrets
 from typing import Annotated

@@ -1,5 +1,3 @@
-"""Примеры запросов Swagger для начального каталога магазина."""
-
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
 
@@ -12,8 +10,6 @@ def examples(**values):
 
 class ShopAPI(FastAPI):
     def openapi(self):
-        # FastAPI кеширует схему. Даты в примерах должны оставаться будущими
-        # даже через несколько дней после запуска контейнера.
         schema = deepcopy(super().openapi())
         paths = schema["paths"]
         now = datetime.now(timezone(timedelta(hours=3))).replace(second=0, microsecond=0)

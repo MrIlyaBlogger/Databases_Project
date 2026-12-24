@@ -1,4 +1,3 @@
--- Роль создаётся при инициализации из локальных настроек окружения.
 REVOKE CREATE ON SCHEMA public FROM PUBLIC;
 GRANT USAGE ON SCHEMA public TO flower_app;
 
@@ -12,7 +11,6 @@ GRANT INSERT (name, price, active), UPDATE (name, price, active)
 GRANT INSERT (bouquet_id, flower_id, quantity), DELETE ON bouquet_items TO flower_app;
 GRANT INSERT (name, phone), UPDATE (name, phone), DELETE ON customers TO flower_app;
 
--- Заказы, движение запасов, платежи и аудит изменяются только серверной логикой.
 REVOKE EXECUTE ON FUNCTION allocate_stock(bigint, timestamptz, boolean),
     record_change(), check_batch(), check_order_transition() FROM PUBLIC;
 REVOKE EXECUTE ON FUNCTION create_order(jsonb), advance_order(bigint, text, bigint),

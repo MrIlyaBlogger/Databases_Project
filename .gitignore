@@ -1,15 +1,12 @@
-# Local editor settings
 .idea/
 *.iml
 .codex/
 /.local/
 
-# Local environment configuration
 .env
 .env.*
 !.env.example
 
-# Python environments and caches
 __pycache__/
 *.py[cod]
 .venv/
@@ -18,7 +15,6 @@ venv/
 .mypy_cache/
 .ruff_cache/
 
-# Operating system metadata
 .DS_Store
 Thumbs.db
 Desktop.ini

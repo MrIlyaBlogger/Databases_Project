@@ -106,8 +106,6 @@ BEGIN
 END;
 $$;
 
--- Один цветок может входить сразу в несколько букетов и продаваться поштучно.
--- Общий порядок блокировки при оформлении, сборке и отмене: цветок, срок, номер партии.
 CREATE FUNCTION allocate_stock(p_order_id bigint, p_valid_through timestamptz, p_immediate boolean)
 RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -214,8 +212,6 @@ BEGIN
         END IF;
     END IF;
 
-    -- Цены и состав каталога защищены от правок до фиксации заказа.
-    -- Любые цены из клиентского запроса игнорируются.
     IF jsonb_typeof(payload->'items') IS DISTINCT FROM 'array' OR payload->'items' = '[]'::jsonb THEN
         RAISE EXCEPTION 'Добавьте хотя бы один цветок или букет';
     END IF;
@@ -296,7 +292,6 @@ BEGIN
         RAISE EXCEPTION 'Выберите сотрудника, который обрабатывает заказ';
     END IF;
 
-    -- UPDATE блокирует строку заказа. После ожидания триггер проверит уже новый статус.
     UPDATE orders SET status = p_status, employee_id = p_employee_id
     WHERE id = p_order_id RETURNING fulfillment INTO delivery_type;
     IF NOT FOUND THEN

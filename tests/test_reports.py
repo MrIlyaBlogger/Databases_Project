@@ -1,10 +1,7 @@
-"""Контрольные продажи внутри транзакции admin_conn. Каждая проверка независима."""
-
 from decimal import Decimal
 
 
 def test_weekly_net_sales_and_cancellations(admin_conn):
-    # Неделя вне периода демонстрационных данных. Отмена исключается из выручки.
     admin_conn.execute(
         """
         INSERT INTO orders (customer_id, partner_id, external_id, channel, fulfillment,

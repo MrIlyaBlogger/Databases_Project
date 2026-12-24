@@ -1,4 +1,3 @@
--- Телефон из карточки клиента может ввести гость. Доступ к чеку подтверждается отдельно.
 CREATE TABLE buyer_accounts (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     name text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 100),
@@ -14,8 +13,6 @@ CREATE TABLE buyer_sessions (
 );
 CREATE INDEX buyer_sessions_expiry ON buyer_sessions (expires_at);
 
--- У заказа есть либо владелец, либо одноразовый код. Для старых заказов
--- строка появляется при первой выдаче кода сотрудником.
 CREATE TABLE order_access (
     order_id bigint PRIMARY KEY REFERENCES orders ON DELETE CASCADE,
     account_id bigint REFERENCES buyer_accounts ON DELETE RESTRICT,
